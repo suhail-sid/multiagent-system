@@ -1,0 +1,94 @@
+{
+  "bug_summary": {
+    "title": "Refund API returns 500 for valid orders with ISO-8601 event_date",
+    "symptoms": [
+      "HTTP 500 in refund endpoint",
+      "Spike in support tickets for refund failures",
+      "Exceptions mention date parsing"
+    ],
+    "scope": "Refund eligibility service path for checkout/order events",
+    "severity": "high",
+    "expected_behavior": "Refund eligibility check should accept upstream event dates and return eligibility result, not crash.",
+    "actual_behavior": "Service throws ValueError and returns HTTP 500 for some requests."
+  },
+  "evidence": {
+    "error_signatures": [
+      "ValueError: time data ... does not match format '%Y-%m-%d'",
+      "Failure observed in refund eligibility path"
+    ],
+    "matched_log_lines": [
+      "inputs\\logs\\application.log:3:2026-04-06T09:02:41.881Z WARNING cache: Redis timeout on key=pricing:banner:home retry=1",
+      "inputs\\logs\\application.log:5:Traceback (most recent call last):",
+      "inputs\\logs\\application.log:13:    raise ValueError(\"time data %r does not match format %r\" % (data_string, format))",
+      "inputs\\logs\\application.log:14:ValueError: time data '2026-04-01T00:00:00Z' does not match format '%Y-%m-%d'",
+      "inputs\\logs\\application.log:15:2026-04-06T09:03:04.105Z ERROR refund: request_id=abc-100 failed due to unhandled exception",
+      "inputs\\logs\\application.log:17:2026-04-06T09:04:32.019Z WARNING jobs: delayed worker heartbeat node=worker-3 skew_ms=893",
+      "inputs\\logs\\application.log:19:Traceback (most recent call last):",
+      "inputs\\logs\\application.log:24:ValueError: time data '2026-04-02T00:00:00Z' does not match format '%Y-%m-%d'"
+    ],
+    "stack_trace_excerpts": [
+      "Traceback (most recent call last):\n  File \"/app/refund_handler.py\", line 87, in handle_refund_check\n    allowed = is_refund_allowed(payload[\"event_date\"], payload[\"request_date\"])\n  File \"/app/order_service.py\", line 21, in is_refund_allowed\n    event_date = datetime.strptime(event_date_str, \"%Y-%m-%d\").date()\n  File \"/usr/lib/python3.11/_strptime.py\", line 568, in _strptime_datetime\n    tt, fraction, gmtoff_fraction = _strptime(data_string, format)\n  File \"/usr/lib/python3.11/_strptime.py\", line 349, in _strptime\n    raise ValueError(\"time data %r does not match format %r\" % (data_string, format))\nValueError: time data '2026-04-01T00:00:00Z' does not match format '%Y-%m-%d'",
+      "Traceback (most recent call last):\n  File \"/app/refund_handler.py\", line 87, in handle_refund_check\n    allowed = is_refund_allowed(payload[\"event_date\"], payload[\"request_date\"])\n  File \"/app/order_service.py\", line 21, in is_refund_allowed\n    event_date = datetime.strptime(event_date_str, \"%Y-%m-%d\").date()\nValueError: time data '2026-04-02T00:00:00Z' does not match format '%Y-%m-%d'"
+    ],
+    "anomaly_notes": [
+      "Error spike starts after deploy version v2.3.0.",
+      "Noise logs include cache timeout warnings not directly tied to stack trace.",
+      "Triage severity was high; logs confirm runtime exception in critical path."
+    ]
+  },
+  "repro": {
+    "steps": [
+      "Generate repro test from bug report and log evidence.",
+      "Run pytest on generated test against mini repo source.",
+      "Observe deterministic failure tied to date parsing bug."
+    ],
+    "artifact_path": "artifacts\\generated_repro\\test_repro_refund_bug.py",
+    "run_command": "C:\\Python314\\python.exe -m pytest artifacts\\generated_repro\\test_repro_refund_bug.py -q",
+    "exit_code": 1,
+    "failing": true,
+    "stdout": "F                                                                        [100%]\n================================== FAILURES ===================================\n____________________ test_refund_allows_iso8601_event_date ____________________\n\n    def test_refund_allows_iso8601_event_date():\n        \"\"\"Expected behavior: service accepts ISO-8601 event date emitted by upstream.\"\"\"\n>       assert is_refund_allowed(\"2026-04-01T00:00:00Z\", \"2026-04-10\") is True\n\nartifacts\\generated_repro\\test_repro_refund_bug.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\ninputs\\mini_repo\\src\\order_service.py:6: in is_refund_allowed\n    event_date = datetime.strptime(event_date_str, \"%Y-%m-%d\").date()\nC:\\Python314\\Lib\\_strptime.py:815: in _strptime_datetime_datetime\n    tt, fraction, gmtoff_fraction = _strptime(data_string, format)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n\ndata_string = '2026-04-01T00:00:00Z', format = '%Y-%m-%d'\n\n    def _strptime(data_string, format=\"%a %b %d %H:%M:%S %Y\"):\n        \"\"\"Return a 2-tuple consisting of a time struct and an int containing\n        the number of microseconds based on the input string and the\n        format string.\"\"\"\n    \n        for index, arg in enumerate([data_string, format]):\n            if not isinstance(arg, str):\n                msg = \"strptime() argument {} must be str, not {}\"\n                raise TypeError(msg.format(index, type(arg)))\n    \n        global _TimeRE_cache, _regex_cache\n        with _cache_lock:\n            locale_time = _TimeRE_cache.locale_time\n            if (_getlang() != locale_time.lang or\n                time.tzname != locale_time.tzname or\n                time.daylight != locale_time.daylight):\n                _TimeRE_cache = TimeRE()\n                _regex_cache.clear()\n                locale_time = _TimeRE_cache.locale_time\n            if len(_regex_cache) > _CACHE_MAX_SIZE:\n                _regex_cache.clear()\n            format_regex = _regex_cache.get(format)\n            if not format_regex:\n                try:\n                    format_regex = _TimeRE_cache.compile(format)\n                # KeyError raised when a bad format is found; can be specified as\n                # \\\\, in which case it was a stray % but with a space after it\n                except KeyError as err:\n                    bad_directive = err.args[0]\n                    del err\n                    bad_directive = bad_directive.replace('\\\\s', '')\n                    if not bad_directive:\n                        raise ValueError(\"stray %% in format '%s'\" % format) from None\n                    bad_directive = bad_directive.replace('\\\\', '', 1)\n                    raise ValueError(\"'%s' is a bad directive in format '%s'\" %\n                                        (bad_directive, format)) from None\n                _regex_cache[format] = format_regex\n        found = format_regex.match(data_string)\n        if not found:\n            raise ValueError(\"time data %r does not match format %r\" %\n                             (data_string, format))\n        if len(data_string) != found.end():\n>           raise ValueError(\"unconverted data remains: %s\" %\n                              data_string[found.end():])\nE           ValueError: unconverted data remains: T00:00:00Z\n\nC:\\Python314\\Lib\\_strptime.py:558: ValueError\n=========================== short test summary info ===========================\nFAILED artifacts/generated_repro/test_repro_refund_bug.py::test_refund_allows_iso8601_event_date\n1 failed in 0.04s\n",
+    "stderr": ""
+  },
+  "root_cause_hypothesis": {
+    "hypothesis": "Refund eligibility parser in order_service.py expects only '%Y-%m-%d'. Production payload includes ISO-8601 timestamps with 'Z', causing ValueError and 500 responses.",
+    "confidence": 0.82,
+    "what_increases_confidence": [
+      "Patch and verify repro test flips from fail to pass.",
+      "Confirm production payload samples consistently contain ISO-8601 event_date.",
+      "Validate no alternate stack trace points to unrelated code path."
+    ]
+  },
+  "patch_plan": {
+    "impacted_files": [
+      "inputs/mini_repo/src/order_service.py",
+      "inputs/mini_repo/tests/test_order_service.py"
+    ],
+    "approach": [
+      "Add robust date normalization utility accepting '%Y-%m-%d' and ISO-8601 with timezone suffix.",
+      "Fail gracefully with explicit validation error if unsupported date format appears.",
+      "Update refund endpoint integration to return 4xx for invalid input instead of 500."
+    ],
+    "risks": [
+      "Overly permissive parser may accept malformed dates.",
+      "Timezone normalization can shift date boundaries if not handled consistently in UTC."
+    ]
+  },
+  "validation_plan": [
+    "Add unit tests for YYYY-MM-DD, ISO-8601 with Z, and ISO-8601 with offsets.",
+    "Add regression test for original failing payload from logs.",
+    "Run full refund-related test suite and smoke test checkout/refund flows.",
+    "Add canary monitor for ValueError signature and 5xx refund endpoint rate post-deploy."
+  ],
+  "open_questions": [
+    "Should event_date be interpreted strictly in UTC or customer locale?",
+    "Are there historical payload variants beyond ISO-8601 that must remain supported?"
+  ],
+  "reviewer_notes": {
+    "concerns": [],
+    "edge_cases": [
+      "Leap-year date parsing around Feb 29.",
+      "Date boundary near midnight UTC and timezone offsets.",
+      "Null/empty event_date payload handling."
+    ]
+  }
+}

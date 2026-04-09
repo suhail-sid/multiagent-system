@@ -1,0 +1,25 @@
+2026-04-06T09:01:10.114Z INFO boot: Service started release=v2.3.0
+2026-04-06T09:02:14.222Z INFO metrics: heartbeat ok
+2026-04-06T09:02:41.881Z WARNING cache: Redis timeout on key=pricing:banner:home retry=1
+2026-04-06T09:03:04.103Z INFO http: POST /refund/check request_id=abc-100 status=500 duration_ms=73
+Traceback (most recent call last):
+  File "/app/refund_handler.py", line 87, in handle_refund_check
+    allowed = is_refund_allowed(payload["event_date"], payload["request_date"])
+  File "/app/order_service.py", line 21, in is_refund_allowed
+    event_date = datetime.strptime(event_date_str, "%Y-%m-%d").date()
+  File "/usr/lib/python3.11/_strptime.py", line 568, in _strptime_datetime
+    tt, fraction, gmtoff_fraction = _strptime(data_string, format)
+  File "/usr/lib/python3.11/_strptime.py", line 349, in _strptime
+    raise ValueError("time data %r does not match format %r" % (data_string, format))
+ValueError: time data '2026-04-01T00:00:00Z' does not match format '%Y-%m-%d'
+2026-04-06T09:03:04.105Z ERROR refund: request_id=abc-100 failed due to unhandled exception
+2026-04-06T09:03:09.778Z INFO http: POST /refund/check request_id=abc-101 status=200 duration_ms=11
+2026-04-06T09:04:32.019Z WARNING jobs: delayed worker heartbeat node=worker-3 skew_ms=893
+2026-04-06T09:05:17.444Z INFO http: POST /refund/check request_id=abc-102 status=500 duration_ms=66
+Traceback (most recent call last):
+  File "/app/refund_handler.py", line 87, in handle_refund_check
+    allowed = is_refund_allowed(payload["event_date"], payload["request_date"])
+  File "/app/order_service.py", line 21, in is_refund_allowed
+    event_date = datetime.strptime(event_date_str, "%Y-%m-%d").date()
+ValueError: time data '2026-04-02T00:00:00Z' does not match format '%Y-%m-%d'
+2026-04-06T09:06:01.100Z INFO metrics: support_tickets_refund_failure=14

@@ -1,0 +1,19 @@
+{"ts_utc": "2026-04-09T06:12:44.927404+00:00", "source": "orchestrator", "message": "Starting assessment workflow", "details": {}}
+{"ts_utc": "2026-04-09T06:12:44.928037+00:00", "source": "tool.read_json", "message": "Reading JSON file", "details": {"path": "inputs\\bug_report.json"}}
+{"ts_utc": "2026-04-09T06:12:44.928416+00:00", "source": "triage_agent", "message": "Starting triage", "details": {}}
+{"ts_utc": "2026-04-09T06:12:44.928777+00:00", "source": "triage_agent", "message": "Completed triage", "details": {"severity": "high", "hypotheses": 2}}
+{"ts_utc": "2026-04-09T06:12:44.929249+00:00", "source": "log_analyst_agent", "message": "Analyzing logs", "details": {"log_file": "inputs\\logs\\application.log"}}
+{"ts_utc": "2026-04-09T06:12:44.929621+00:00", "source": "tool.read_text", "message": "Reading text file", "details": {"path": "inputs\\logs\\application.log"}}
+{"ts_utc": "2026-04-09T06:12:44.930033+00:00", "source": "tool.search_with_rg", "message": "Searching with ripgrep", "details": {"pattern": "error|traceback|valueerror|timeout|warning", "target_path": "inputs\\logs\\application.log"}}
+{"ts_utc": "2026-04-09T06:12:44.932149+00:00", "source": "tool.search_with_rg", "message": "rg not found; using fallback parser", "details": {}}
+{"ts_utc": "2026-04-09T06:12:44.932593+00:00", "source": "tool.extract_stack_traces", "message": "Extracting Python-like stack traces", "details": {}}
+{"ts_utc": "2026-04-09T06:12:44.932954+00:00", "source": "log_analyst_agent", "message": "Completed log analysis", "details": {"matched_lines": 8, "stack_traces": 2, "error_signatures": 2}}
+{"ts_utc": "2026-04-09T06:12:44.933239+00:00", "source": "reproduction_agent", "message": "Generating minimal reproducible test", "details": {}}
+{"ts_utc": "2026-04-09T06:12:44.933794+00:00", "source": "tool.run_pytest", "message": "Running pytest for generated repro", "details": {"test_path": "artifacts\\generated_repro\\test_repro_refund_bug.py", "repo_src_path": "inputs\\mini_repo\\src"}}
+{"ts_utc": "2026-04-09T06:12:45.358893+00:00", "source": "reproduction_agent", "message": "Completed reproduction", "details": {"failing": true, "exit_code": 1}}
+{"ts_utc": "2026-04-09T06:12:45.359232+00:00", "source": "fix_planner_agent", "message": "Planning fix from evidence", "details": {}}
+{"ts_utc": "2026-04-09T06:12:45.359483+00:00", "source": "fix_planner_agent", "message": "Completed fix planning", "details": {"confidence": 0.87, "severity": "high"}}
+{"ts_utc": "2026-04-09T06:12:45.359844+00:00", "source": "reviewer_critic_agent", "message": "Reviewing assumptions and safety", "details": {}}
+{"ts_utc": "2026-04-09T06:12:45.360142+00:00", "source": "reviewer_critic_agent", "message": "Completed review", "details": {"concerns": 0}}
+{"ts_utc": "2026-04-09T06:12:45.360847+00:00", "source": "orchestrator", "message": "Final report written", "details": {"path": "artifacts\\final_report.json"}}
+{"ts_utc": "2026-04-09T06:12:45.361022+00:00", "source": "orchestrator", "message": "Workflow complete", "details": {}}

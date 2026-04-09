@@ -1,0 +1,22 @@
+{
+  "title": "Refund API returns 500 for valid orders with ISO-8601 event_date",
+  "description": "Customer support reports multiple failed refund attempts after release v2.3.0. Failures are intermittent and seem tied to specific date payloads.",
+  "expected_behavior": "Refund eligibility check should accept upstream event dates and return eligibility result, not crash.",
+  "actual_behavior": "Service throws ValueError and returns HTTP 500 for some requests.",
+  "environment": {
+    "language": "Python",
+    "runtime": "3.11+",
+    "os": "Linux containers in production, Windows for local dev"
+  },
+  "scope": "Refund eligibility service path for checkout/order events",
+  "reproduction_hints": [
+    "Issue began right after deploy v2.3.0",
+    "Affects payloads from upstream gateway with timezone suffix",
+    "Manual tests with YYYY-MM-DD still pass"
+  ],
+  "symptoms": [
+    "HTTP 500 in refund endpoint",
+    "Spike in support tickets for refund failures",
+    "Exceptions mention date parsing"
+  ]
+}
